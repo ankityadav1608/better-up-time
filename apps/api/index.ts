@@ -2,12 +2,13 @@ import express from "express"
 import { prismaClient } from "store/client"
 import { AuthInput } from "./types"
 import jwt from "jsonwebtoken"
+import { authMiddleware } from "./middleware"
 
 const app = express()
 
 app.use(express.json())
 
-app.post("/website",async (req , res) =>{
+app.post("/website",authMiddleware,async (req , res) =>{
     if(!req.body.url){
         res.status(411).json({})
     }
@@ -22,8 +23,33 @@ app.post("/website",async (req , res) =>{
     })
 })
 
-app.get("/status/:websiteId",(req , res) =>{
-    
+app.get("/status/:websiteId",authMiddleware,async (req , res) =>{
+    const website = await prismaClient.website.findFirst({
+        where: {
+            user_id: req.userId,
+            id: req.params.websiteId
+        },
+        include: {
+            Ticks: {
+                orderBy: [{
+                    createdAt: "desc"
+                }],
+                take: 1
+            }
+        }
+    })
+
+    if(!website){
+        res.status(403).json({
+            message: "not found"
+        })
+        return
+    }
+
+    res.json({
+        website
+    })
+
 })
 
 app.post("/user/signup",async (req,res)=>{
